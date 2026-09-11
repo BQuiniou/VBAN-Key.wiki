@@ -164,13 +164,27 @@ Follow the README’s
 [Test the inputs](https://github.com/BQuiniou/VBAN-Key#1-test-the-inputs)
 step first.
 
+The repository ships two tracked starting points in `config/examples/`:
+
+- `voicemeter-4mutes.toml` — four buttons on `GPIO4`–`GPIO7` driving Voicemeeter
+  mute, including a two-second unmute burst. This guide uses it.
+- `voicemeter-2buttons.toml` — a commented reference of every configuration key,
+  with one latch button, one momentary button, and both a TEXT and a MIDI
+  stream.
+
+Copy one to the device configuration and edit it:
+
+    mkdir -p config/device
+    cp config/examples/voicemeter-4mutes.toml config/device/config.toml
+
 Determine the IP address of the computer running Voicemeeter. In
 `config/device/config.toml`:
 
 - Set `[wifi].ssid` to the Wi-Fi network used by the device.
-- Set `ip_address` in both `[[text]]` and `[[midi]]` to the Voicemeeter
-  computer’s IP address.
-- Keep the example stream names `Command1` and `MIDI1`.
+- Set `[global].default_ip_address` to the Voicemeeter computer’s IP address.
+  It applies to every stream; a `[[text]]` or `[[midi]]` block may override it
+  with its own `ip_address`.
+- Keep the example stream name `Command1` and UDP port `6980`.
 - Set each button’s `gpi_pin` to match the prototype wiring.
 
 Do not copy the IP address shown in the screenshot; it is specific to that
@@ -180,9 +194,12 @@ In Voicemeeter:
 
 1. Open the **VBAN** configuration window.
 2. Switch global VBAN **On**.
-3. Enable the incoming MIDI stream named `MIDI1`.
-4. Enable the incoming TEXT stream named `Command1`.
-5. Keep UDP port `6980`. The source address may remain unrestricted.
+3. Enable the incoming TEXT stream named `Command1`.
+4. Keep UDP port `6980`. The source address may remain unrestricted.
+
+`voicemeter-4mutes.toml` sends no MIDI. If you start from
+`voicemeter-2buttons.toml` instead, also enable the incoming MIDI stream named
+`MIDI1`.
 
 <img src="assets/voicemeeter-vban-settings.png" alt="Voicemeeter VBAN configuration" width="600">
 
@@ -194,10 +211,15 @@ steps.
 
 ## Expected result
 
-With the example configuration:
+With `voicemeter-4mutes.toml`:
 
-- Successive presses of button 1 toggle mute on the first Voicemeeter strip.
-- Button 2 unmutes the first strip while held and mutes it when released.
-- The `MIDI1` row shows the MIDI message sent by button 1.
+- Button 1 (`GPIO4`) unmutes `Strip(0)` on the first press and mutes it on the
+  next one.
+- Button 2 (`GPIO5`) does the same on `Strip(1)`.
+- Button 3 (`GPIO6`) is momentary: `Bus(0)` is unmuted while the button is held
+  and muted again on release.
+- Button 4 (`GPIO7`) unmutes `Bus(1)`, waits two seconds, then mutes it. A latch
+  emits no event on release, so the wait always runs to completion and every
+  press produces the same two-second burst.
 
-[Watch the prototype control Voicemeeter](assets/prototype-demo.mp4).
+[Watch the prototype control Voicemeeter](https://youtube.com/shorts/hoob8VXe7G8).
