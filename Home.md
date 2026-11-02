@@ -8,7 +8,7 @@ driver, no plug-in, and no software running on the audio machine.
 - [VB-Audio ecosystem integration](#vb-audio-ecosystem-integration) — what it
   replaces and how the configuration maps to Macro Buttons.
 - [Building a prototype](#building-a-prototype) — parts, wiring, and a working
-  example on a breadboard.
+  example on a breadboard, including [output LEDs](#wire-outputs).
 - [Firmware setup and usage](https://github.com/BQuiniou/VBAN-Key#building-and-using)
   — testing, configuration, Wi-Fi provisioning, and flashing.
 
@@ -81,6 +81,33 @@ A VBAN-Key button script is a small sequence, not a single request. It can
 chain several `SendText()` calls to different Voicemeeter machines, insert a
 `Wait(500)` between them, and emit MIDI with `SendMidi()` — useful to trigger
 to drive any other MIDI listener on the network.
+
+## Voicemeeter drives the keyboard's outputs
+
+VBAN-Key also listens. Each `[[gpo]]` block turns a GPIO into an output, and a
+`[[text_in]]` block accepts VBAN TEXT packets on a stream name. Every
+`GPO[<id>] = 1;` or `GPO[<id>] = 0;` statement in such a packet switches that
+output, so a Macro Button can light a lamp or close a relay next to the
+keyboard.
+
+    [[text_in]]
+    stream_name = "GPO1"
+
+    [[gpo]]
+    id      = 1
+    gpo_pin = 10
+
+In the Macro Buttons VBAN configuration dialog, set one outgoing TEXT stream to
+the keyboard's IP address with the stream name `GPO1`, then send the statements
+from a button's request field:
+
+    BEGIN_SECTION("vban1")
+    GPO[1] = 1;
+    END_SECTION
+
+The same output can also follow a keyboard button with `gpo = 1` in its
+`[[button]]` block, and one keyboard can drive another's outputs with
+`SendText("vban1", GPO[1] = 1;)`. Every output is off at power-up.
 
 ## Requirements
 
@@ -158,6 +185,31 @@ configured GPIO.
 
 <img src="assets/prototype-complete.jpg" alt="Breadboard prototype" width="600">
 
+## Wire outputs
+
+Outputs use the same recommended pins as buttons, but a pin is either an input
+or an output. The firmware refuses outputs on `GPIO2`, `GPIO8`, `GPIO9`, and
+`GPIO11`–`GPIO19`. Never configure an output on a pin wired to a button:
+pressing it would short the driven pin to ground.
+
+Test outputs with an LED and a 150 Ω resistor. With a red LED such as the
+[Kingbright WP7113ID](https://www.kingbrightusa.com/images/catalog/SPEC/WP7113ID.pdf)
+(1.9 V at 10 mA), 150 Ω from 3.3 V gives about 9 mA. Wire it according to the
+output's `active_low` setting so that a lit LED means the output is on:
+
+| `active_low` | Wiring                                         |
+| ------------ | ---------------------------------------------- |
+| `false`      | GPIO → 150 Ω → LED anode → LED cathode → `G`   |
+| `true`       | `3V3` → LED anode → LED cathode → 150 Ω → GPIO |
+
+An ESP32-C3 pin sources at most 40 mA
+([datasheet](https://documentation.espressif.com/esp32-c3_datasheet_en.pdf),
+§5). Anything larger, such as a relay coil, needs a transistor driver and a
+flyback diode across the coil; see Omron's notes on
+[transistor drive](https://components.omron.com/eu-en/faq/relays/FAQE10040) and
+[coil surge suppression](https://components.omron.com/sg-en/faq/relays/FAQE10041).
+Ready-made relay modules include both.
+
 ## Configure and test
 
 Follow the README’s
@@ -171,6 +223,8 @@ The repository ships two tracked starting points in `config/examples/`:
 - `voicemeter-2buttons.toml` — a commented reference of every configuration key,
   with one latch button, one momentary button, and both a TEXT and a MIDI
   stream.
+- `gpo-button-and-remote.toml` — one output following a button and one driven
+  by incoming `GPO[n]` commands.
 
 Copy one to the device configuration and edit it:
 
@@ -182,8 +236,8 @@ Determine the IP address of the computer running Voicemeeter. In
 
 - Set `[wifi].ssid` to the Wi-Fi network used by the device.
 - Set `[global].default_ip_address` to the Voicemeeter computer’s IP address.
-  It applies to every stream; a `[[text]]` or `[[midi]]` block may override it
-  with its own `ip_address`.
+  It applies to every stream; a `[[text_out]]` or `[[midi_out]]` block may
+  override it with its own `ip_address`.
 - Keep the example stream name `Command1` and UDP port `6980`.
 - Set each button’s `gpi_pin` to match the prototype wiring.
 
