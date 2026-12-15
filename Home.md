@@ -277,3 +277,99 @@ With `voicemeter-4mutes.toml`:
   press produces the same two-second burst.
 
 [Watch the prototype control Voicemeeter](https://youtube.com/shorts/hoob8VXe7G8).
+
+---
+
+# GPO implementation demonstrator
+
+This demonstrator switches a USB-powered LED "On Air" sign through a relay
+driven by output GPO 1. A keyboard button and a Voicemeeter Macro Button both
+turn the sign on and off.
+
+The button and the output sit on the same board only to keep the test bench
+small. The button does not drive the output directly: it sends a
+`GPO[1] = 1;` / `GPO[1] = 0;` VBAN TEXT packet over Wi-Fi to the board's own IP
+address, and the output follows the packet it receives on the `GPO1` stream.
+The same packet from another VBAN-Key or from a Macro Button has the same
+effect.
+
+## Parts
+
+- The prototype above, with one push button on `GPIO4`
+- A breadboard 5 V power module and its external supply
+- TE Connectivity **IM03** signal relay (5 V monostable coil, 178 Ω, about 28 mA)
+- A small NPN transistor (2N2222, BC547, …) and a 1 kΩ resistor
+- A 1N4148 diode
+- A 5 V LED sign that lights when powered; its controller input is `I+` / `I−`
+
+## Schematic
+
+<img src="assets/gpo-relay-schematic.png" alt="GPO 1 drives a relay that powers an LED sign" width="800">
+
+Source: [`assets/gpo-relay-schematic.svg`](assets/gpo-relay-schematic.svg).
+
+## Wiring
+
+1. Power module `+5V` and `GND` to the breadboard rails.
+2. SuperMini `5V` to the +5 V rail and `G` to the GND rail.
+3. Relay pin 1 (coil +) to the +5 V rail; relay pin 8 (coil −) to the NPN
+   collector; NPN emitter to the GND rail.
+4. `GPIO10` (output GPO 1) → 1 kΩ → NPN base.
+5. Diode across the coil: band (cathode) on pin 1, other end on pin 8.
+6. Relay pin 3 (COM) to the +5 V rail; relay pin 4 (NO) to the sign's `I+`;
+   sign's `I−` to the GND rail.
+7. Push button between `GPIO4` (input button 1) and the GND rail. It has no
+   electrical link to the relay circuit: its only path to GPO 1 is the VBAN
+   packet.
+
+The IM relay coil is polarized. Seen from the top, the coil pins sit beyond the
+wide 3.2 mm gap, and pin 1 is bottom-left: pins 1-2-3-4 form the bottom row and
+8-7-6-5 the top row. With the coil reversed, the relay stays at rest even though
+it receives 5 V.
+
+On the Tenstar SuperMini, the `5V` pin is tied to USB VBUS
+([analysis](https://sigmdel.ca/michel/ha/esp8266/super_mini_esp32c3_en.html)).
+Remove the `5V` wire whenever USB is connected for flashing or logging, and keep
+`G` connected.
+
+## Configuration
+
+Set `default_ip_address` to the board's own IP address, shown in the log at
+boot:
+
+    [global]
+    default_ip_address = "192.168.1.57"
+    default_port       = 6980
+
+    [[text_out]]
+    id          = 1
+    stream_name = "GPO1"
+
+    [[text_in]]
+    stream_name = "GPO1"
+
+    [[gpo]]
+    id         = 1
+    gpo_pin    = 10
+    active_low = false
+
+    [[button]]
+    id      = 1
+    type    = "latch"
+    gpi_pin = 4
+    on  = '''SendText("vban1", GPO[1] = 1;);'''
+    off = '''SendText("vban1", GPO[1] = 0;);'''
+
+To drive the output of another board instead, set `default_ip_address` to that
+board's address; the wiring stays the same.
+
+## Expected result
+
+- Each press of the button toggles the sign; the log shows `Button 1 ON`, then
+  `GPO 1 WRITE HIGH (GPIO10)` once the packet comes back, and the reverse on
+  the next press.
+- A Macro Button sending `GPO[1] = 1;` or `GPO[1] = 0;` on the `GPO1` stream
+  switches the sign remotely.
+- The sign is off at power-up.
+
+<img src="assets/gpo-demonstrator.jpg" alt="GPO demonstrator: relay on the breadboard switching the LED sign" width="600">
