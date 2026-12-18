@@ -373,3 +373,30 @@ board's address; the wiring stays the same.
 - The sign is off at power-up.
 
 <img src="assets/gpo-demonstrator.jpg" alt="GPO demonstrator: relay on the breadboard switching the LED sign" width="600">
+
+## Voicemeeter Macro Button
+
+In Macro Buttons, open the system menu and choose **VBAN Configuration**. Under
+**VBAN-TEXT output Streams**, enable the first stream (`vban1` in scripts), name
+it `GPO1`, set **IP Address To** to the board's IP address and keep UDP port
+`6980`. The stream name must match the board's `[[text_in]]` exactly, case
+included.
+
+<img src="assets/macro-buttons-vban-config.png" alt="Macro Buttons VBAN configuration: TEXT output stream GPO1 to the board" width="600">
+
+The addresses in the screenshot are examples: `192.168.1.57` is the board,
+`192.168.1.36` the computer running Macro Buttons. Use your own network's
+addresses.
+
+Then configure a button:
+
+1. **Button Type**: `2 Positions`.
+2. **Request for Button ON / Trigger IN**: `SendText("vban1", GPO[1] = 1;);`
+3. **Request for Button OFF / Trigger OUT**: `SendText("vban1", GPO[1] = 0;);`
+
+<img src="assets/macro-button-gpo1.png" alt="Macro Button configuration sending GPO[1] = 1; and GPO[1] = 0;" width="600">
+
+Each click toggles the sign.
+
+[Watch the Macro Button switch the sign](https://youtube.com/shorts/y_ju_Tb3MF8).
+
